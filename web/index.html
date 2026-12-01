@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f3ee">
+  <meta name="color-scheme" content="light">
+  <title>Stabbur · MossyWare</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/downloads.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 40 40">
+      <path d="m3 17 17-12 17 12m-30 0 13-9 13 9v14H7ZM10 34h20M12 31v4m16-4v4M7 20h10m6 0h10M7 24h10m6 0h10M7 28h10m6 0h10m-16 3V17h6v14"/>
+      <path d="M11 13V9l3-2v4"/>
+    </symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="5" rx="1.2"/><path d="M12 8v5m0 0H5v4m7-4h7v4"/><rect x="2" y="17" width="6" height="4" rx="1"/><rect x="16" y="17" width="6" height="4" rx="1"/></symbol>
+    <symbol id="i-language" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 8V6a1.5 1.5 0 0 1 1.5-1.5h5l2.3 2.5h7.7A1.5 1.5 0 0 1 21 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8Z"/><path d="M3 9h18"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-4.5 4.5L12 3l4.5 4.5M4 15v4.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pair" viewBox="0 0 24 24"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4"/><path d="M8 8h2v2H8zm6 0h2v2h-2zm-6 6h2v2H8zm6 0h2v2h-2z"/></symbol>
+    <symbol id="i-devices" viewBox="0 0 24 24"><path d="M11 16H4V5h15v4M7 20h4m-2-4v4"/><rect x="14" y="10" width="6.5" height="11" rx="1.3"/><path d="M16.5 18.5h1.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v5.5c0 4.4-3.1 7.1-8 9.5-4.9-2.4-8-5.1-8-9.5V6l8-3Z"/><path d="m8.5 11.7 2.5 2.5 4.8-5"/></symbol>
+    <symbol id="i-transfers" viewBox="0 0 24 24"><path d="M8 19V5m-4 4 4-4 4 4m4-4v14m-4-4 4 4 4-4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13m0-13-13 13"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="1.5"/><path d="M15 8V3H3v13h5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v5h4M9 12h6m-6 4h6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-4-4 4 4 4-4m-12 5v4h16v-4"/></symbol>
+    <symbol id="i-quit" viewBox="0 0 24 24"><path d="M11 4H4v16h7m-2-8h12m-4-4 4 4-4 4"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="identity" aria-label="Stabbur by MossyWare">
+        <svg class="brand-mark" aria-hidden="true"><use href="#i-mark"/></svg>
+        <span class="wordmark" lang="en">Stabbur</span>
+        <span class="maker" lang="en">MossyWare</span>
+      </div>
+      <div class="header-actions">
+        <span class="network-badge"><span class="status-dot"></span><span id="connection" data-i18n="Connecting">Connecting</span></span>
+        <button class="language" id="language" type="button" aria-label="English / 中文"><svg class="icon" aria-hidden="true"><use href="#i-language"/></svg><span>中文</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <noscript><p class="loading-state">Enable JavaScript to open Stabbur.<br><span lang="zh-Hans">请开启 JavaScript 以打开文件谷仓。</span></p></noscript>
+    <section id="workspace" hidden>
+      <div class="hero">
+        <div>
+          <h1 data-i18n="Your storehouse">Your storehouse</h1>
+          <p class="lede" data-i18n="A shared folder for the devices on your local network.">A shared folder for the devices on your local network.</p>
+        </div>
+        <img class="house-art" src="/assets/storehouse.png" alt="" width="285" height="145">
+      </div>
+      <div class="work-grid">
+        <div class="file-column">
+          <div id="dropZone" class="drop-zone">
+            <div class="upload-sign"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></div>
+            <div class="drop-copy">
+              <h2 data-i18n="Add files">Add files</h2>
+              <p class="wide-only" data-i18n="Drag files here or choose them from your device.">Drag files here or choose them from your device.</p>
+              <p class="small-only" data-i18n="Choose files or photos from this device.">Choose files or photos from this device.</p>
+            </div>
+            <input class="visually-hidden" id="fileInput" type="file" multiple>
+            <label for="fileInput" class="button primary pick-files"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="Choose files">Choose files</span></label>
+          </div>
+          <section class="file-section" aria-labelledby="filesTitle">
+            <div class="section-head"><h2 id="filesTitle" data-i18n="Stored files">Stored files</h2><span class="count" id="fileCount">0</span></div>
+            <ul id="files" class="rows files" aria-labelledby="filesTitle"></ul>
+            <div class="empty-files" id="filesEmpty">
+              <span class="file-stack" aria-hidden="true"><svg class="icon"><use href="#i-folder"/></svg></span>
+              <h3 data-i18n="Your folder is empty">Your folder is empty</h3>
+              <p data-i18n="Files you add will appear here for your paired devices.">Files you add will appear here for your paired devices.</p>
+            </div>
+          </section>
+        </div>
+        <aside class="side-column">
+          <section class="access-card" id="accessPanel" aria-labelledby="accessTitle">
+            <div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><h2 id="accessTitle" data-i18n="Folder access">Folder access</h2></div>
+            <div class="folder-block"><div class="field-label" data-i18n="Shared folder">Shared folder</div>
+              <p class="folder-value"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span id="folder">—</span></p>
+              <button id="folderChoose" type="button" class="text-button" hidden data-i18n="Choose folder">Choose folder</button>
+            </div>
+            <div class="access-row"><span class="field-label" data-i18n="This device">This device</span><strong id="roleLabel">—</strong></div>
+            <p class="security-text" id="securityText"></p>
+            <div class="access-actions">
+              <button id="pairOpen" type="button" class="button primary" hidden><svg class="icon" aria-hidden="true"><use href="#i-pair"/></svg><span data-i18n="Pair a device">Pair a device</span></button>
+              <button id="devicesOpen" type="button" class="button secondary" hidden><svg class="icon" aria-hidden="true"><use href="#i-devices"/></svg><span data-i18n="Paired devices">Paired devices</span><span id="deviceCount" class="device-count">0</span></button>
+              <button id="logout" type="button" class="button secondary" hidden><svg class="icon" aria-hidden="true"><use href="#i-quit"/></svg><span data-i18n="Disconnect this device">Disconnect this device</span></button>
+            </div>
+          </section>
+          <section class="transfers-card" aria-labelledby="transfersTitle">
+            <div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#i-transfers"/></svg><h2 id="transfersTitle" data-i18n="Transfers">Transfers</h2></div>
+            <ul id="transfers" class="rows" aria-labelledby="transfersTitle"></ul>
+            <p id="transfersEmpty" class="muted" data-i18n="No transfers on this device yet.">No transfers on this device yet.</p>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="guest" class="guest" hidden>
+      <div class="guest-copy">
+        <img class="guest-art" src="/assets/storehouse.png" alt="" width="320" height="185">
+        <h1 data-i18n="Join a storehouse">Join a storehouse</h1>
+        <p class="lede" data-i18n="Pair this device to save and retrieve files on the same local network.">Pair this device to save and retrieve files on the same local network.</p>
+      </div>
+      <form id="joinForm" class="join-form">
+        <div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#i-pair"/></svg><h2 data-i18n="Pair this device">Pair this device</h2></div>
+        <label for="joinName" data-i18n="Device name">Device name</label>
+        <input id="joinName" type="text" autocomplete="off" maxlength="60" required>
+        <label for="joinCode" data-i18n="Pairing code">Pairing code</label>
+        <input id="joinCode" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required aria-describedby="joinHelp joinError">
+        <p id="joinHelp" class="input-help" data-i18n="The host computer shows this code under Pair a device.">The host computer shows this code under Pair a device.</p>
+        <p id="joinError" class="error-message" role="alert"></p>
+        <button class="button primary" type="submit"><span data-i18n="Join storehouse">Join storehouse</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </form>
+    </section>
+    <p class="loading-state initial-loading" data-i18n="Opening your storehouse…">Opening your storehouse…</p>
+  </main>
+  <div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="pairDialog" aria-labelledby="pairTitle">
+    <div class="dialog-head"><h2 id="pairTitle" data-i18n="Pair a device">Pair a device</h2><button class="close" type="button" data-close="pairDialog"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden" data-i18n="Close">Close</span></button></div>
+    <p class="dialog-intro" data-i18n="Scan this code with a device on the same local network.">Scan this code with a device on the same local network.</p>
+    <div id="netChoiceWrap" hidden><label for="netChoice" class="field-label" data-i18n="Network address">Network address</label><select id="netChoice"></select></div>
+    <div id="inviteQr" class="qr"></div>
+    <div class="code-line"><span class="field-label" data-i18n="Pairing code">Pairing code</span><strong id="inviteCode"></strong></div>
+    <label class="field-label" for="inviteUrl" data-i18n="Invitation link">Invitation link</label>
+    <div class="invite-link"><input id="inviteUrl" type="text" readonly><button class="button secondary" id="copyInvite" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="Copy">Copy</span></button></div>
+    <p id="inviteNote" class="input-help" role="status"></p>
+    <button id="inviteRefresh" class="text-button" type="button" data-i18n="Create a new code">Create a new code</button>
+  </dialog>
+  <dialog id="devicesDialog" aria-labelledby="devicesTitle">
+    <div class="dialog-head"><h2 id="devicesTitle" data-i18n="Paired devices">Paired devices</h2><button class="close" type="button" data-close="devicesDialog"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span class="visually-hidden" data-i18n="Close">Close</span></button></div>
+    <p class="dialog-intro" data-i18n="These devices can view and add files to this folder.">These devices can view and add files to this folder.</p>
+    <ul id="devices" class="rows" aria-labelledby="devicesTitle"></ul>
+    <p id="devicesEmpty" class="muted" data-i18n="No devices paired yet.">No devices paired yet.</p>
+    <div class="host-actions"><button id="quitHost" type="button" class="text-button danger" data-i18n="Stop sharing" hidden>Stop sharing</button></div>
+  </dialog>
+</body>
+</html>

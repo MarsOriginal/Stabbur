@@ -1,0 +1,8 @@
+/dist/
+/Stabbur
+/Stabbur.exe
+*.test
+*.test.exe
+__pycache__/
+.DS_Store
+Thumbs.db

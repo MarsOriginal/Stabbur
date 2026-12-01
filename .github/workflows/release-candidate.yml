@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Dispatch this workflow on an existing version tag, such as v1.0.3."
+            echo "::error::Dispatch this workflow on an existing version tag, such as v1.0.4."
             exit 1
           fi
 

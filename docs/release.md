@@ -17,18 +17,18 @@ Stabbur packages a Windows x64 executable and a universal macOS app for Intel an
 
 ## Build the distribution copy
 
-The manual workflow must exist on the default branch and on the release tag. Dispatch it on the tag using GitHub CLI. For example, the command for the 1.0.3 preview follows.
+The manual workflow must exist on the default branch and on the release tag. Dispatch it on the tag using GitHub CLI. For example, the command for the 1.0.4 preview follows.
 
 ```sh
-gh workflow run release-candidate.yml --repo MarsOriginal/Stabbur --ref v1.0.3
+gh workflow run release-candidate.yml --repo MarsOriginal/Stabbur --ref v1.0.4
 ```
 
 The macOS build job checks out the tag, verifies modules, runs `go vet`, unit tests and `govulncheck` for all three output targets. It builds from the commit resolved by the tag, checks both Mac architectures with Apple `codesign` and uploads the candidate. A separate job downloads the same artifact by ID and creates GitHub build-provenance attestations over the packages and manifests. Both jobs require a successful conclusion. The workflow has no permission to publish releases.
 
-Download `Stabbur-v1.0.3-candidate` from the completed run. Its four files are the Windows EXE, macOS ZIP, `BUILDINFO.json` and `SHA256SUMS`. Keep the inner macOS ZIP intact. Compare `BUILDINFO.json` against the reviewed commit, then verify each file before attaching these exact four files to the release draft. The following commands run in the extracted candidate directory with a recent GitHub CLI and Bash.
+Download `Stabbur-v1.0.4-candidate` from the completed run. Its four files are the Windows EXE, macOS ZIP, `BUILDINFO.json` and `SHA256SUMS`. Keep the inner macOS ZIP intact. Compare `BUILDINFO.json` against the reviewed commit, then verify each file before attaching these exact four files to the release draft. The following commands run in the extracted candidate directory with a recent GitHub CLI and Bash.
 
 ```sh
-tag=v1.0.3
+tag=v1.0.4
 repo=MarsOriginal/Stabbur
 read -r -p 'Reviewed full Git commit: ' commit
 for asset in *.exe *.zip BUILDINFO.json SHA256SUMS; do
@@ -47,6 +47,6 @@ Private repositories on GitHub Free, Pro and Team can run the packaging job. Git
 
 ## Rehearse locally
 
-Run `python3 packaging/release.py v1.0.3` with Git and Go on the command path after the tag exists locally. The builder extracts that tag into temporary storage, uses the packaging script from the tag, and places the four files in a new `dist/candidates/v1.0.3/` directory. `--output` selects another unused destination. Local builds can use different signing-tool bytes and are suitable for rehearsal.
+Run `python3 packaging/release.py v1.0.4` with Git and Go on the command path after the tag exists locally. The builder extracts that tag into temporary storage, uses the packaging script from the tag, and places the four files in a new `dist/candidates/v1.0.4/` directory. `--output` selects another unused destination. Local builds can use different signing-tool bytes and are suitable for rehearsal.
 
 Native macOS builds use `/usr/bin/codesign`. On Windows or Linux, pass `--rcodesign <executable>` from the apple-codesign release and `--go <executable>` if needed. Check the tool archive's SHA-256 against its upstream release before extracting it. [apple-codesign release and checksums](https://github.com/indygreg/apple-platform-rs/releases/tag/apple-codesign%2F0.29.0)

@@ -88,8 +88,12 @@ func TestNativeCopySelectsActualSavedVersionAfterRestart(t *testing.T) {
 	restarted := &desktop{active: again, token: "fresh-local-secret", config: d.config, port: d.port, hosts: d.hosts, scheme: "http", downloadDirectory: d.downloadDirectory, revealFile: func(path string) error { selected = path; return nil }}
 	show := map[string]string{"receipt": res.Receipt}
 	checkStatus(t, nativePost(restarted, context.Background(), "reveal", show, true), 200)
-	if selected != path {
-		t.Fatalf("selected %q, want %q", selected, path)
+	expected, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected != expected {
+		t.Fatalf("selected %q, want %q", selected, expected)
 	}
 	// A replacement with the same size, name, bytes, and timestamp is a different file.
 	oldInfo, err := os.Stat(path)

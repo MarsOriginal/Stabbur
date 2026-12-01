@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 **A private storehouse for your local network.** Save a video from your phone today and pick up the original on your laptop tomorrow. Stabbur shares one folder on a Mac or Windows PC with paired browsers on the same Wi-Fi or Ethernet. Files stay on the host as ordinary files. Phones and other computers need only a browser, with no app or account.
 
-![Stabbur on a Windows host. Nine stored files with type icons and a filter field. One file is marked Downloaded with a Show in File Explorer button. The side panel shows the shared folder, three paired devices, and a 96 MB upload at 30 percent.](docs/images/desktop-en.png)
+![English Windows host showing the file filter, stored files, download status and folder access controls.](docs/images/desktop-en.png)
 
 ## Highlights
 
@@ -34,7 +34,9 @@ These preview packages have no verified publisher identity, so macOS may show a 
 3. **Store a file.** Choose **Choose files**, drop files onto the page, or paste them. Keep the page open until **Transfers** shows **Saved**.
 4. **Retrieve it later.** Open **Stored files** in any paired browser while the host is awake. A saved file remains available after the sending device goes offline.
 
-![The Pair a device dialog with a QR code, the nine-digit pairing code, the invitation link with its Copy button, and a five-minute single-use countdown.](docs/images/pair-en.png)
+![English Pair a device dialog with a QR code and a single-use invitation link.](docs/images/pair-en.png)
+
+The pictured invitation came from an isolated test session and has been invalidated. To pair your device, scan the code on your own host.
 
 ## Find a download
 
@@ -46,13 +48,13 @@ These preview packages have no verified publisher identity, so macOS may show a 
 
 Each browser keeps its own checkmarks for the current pairing, folder and file version.
 
-<a href="docs/images/mobile-zh.png"><img src="docs/images/mobile-zh.png" width="320" alt="Chinese phone layout. A photo uploaded from the phone shows as saved in Transfers. In Stored files, a video is marked Downloaded with a Download again button underneath."></a>
+<a href="docs/images/mobile-en.png"><img src="docs/images/mobile-en.png" width="320" alt="English Android browser view, captured in emulation. Cabin guide.pdf has a Downloaded checkmark and a Download again button."></a>
 
 ## Manage access
 
 Choose **Paired devices** on the host to see each device and when it was paired. **Remove access** revokes that browser immediately. Each shared folder keeps its own list of paired devices. To organise or delete stored files, use the host's normal file manager.
 
-![The Paired devices dialog lists Study laptop, Pixel 8 and iPhone, each with a Remove access button, above the Stop sharing control.](docs/images/devices-en.png)
+![English Paired devices dialog showing the individual Remove access buttons and the host’s Stop sharing control.](docs/images/devices-en.png)
 
 Closing the browser leaves the host running. **Stop sharing** shuts it down. Relaunch the app to open its controls again.
 

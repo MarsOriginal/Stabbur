@@ -61,7 +61,7 @@ def package(args):
     if target.exists():
         raise ValueError(f"Choose an unused output directory. Already exists: {target}")
     go = tool(args.go)
-    signer = tool("codesign") if sys.platform == "darwin" else tool(args.rcodesign)
+    signer = tool("/usr/bin/codesign") if sys.platform == "darwin" else tool(args.rcodesign)
     env = {**os.environ, "GOWORK": "off", "GOENV": "off", "GOTOOLCHAIN": "local",
            "GOFLAGS": "-mod=readonly", "GOEXPERIMENT": "", "GOAMD64": "v1", "GOARM64": "v8.0"}
     target.parent.mkdir(parents=True, exist_ok=True)

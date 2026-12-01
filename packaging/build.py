@@ -115,8 +115,8 @@ def mac_app(work, slices, license_file, rcodesign):
     shutil.copyfile(ROOT / "packaging/Stabbur.icns", resources / "Stabbur.icns")
     shutil.copyfile(license_file, resources / "Licenses.txt")
     if sys.platform == "darwin":
-        subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)
-        subprocess.run(["codesign", "--verify", "--strict", "--all-architectures", str(bundle)], check=True)
+        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(bundle)], check=True)
+        subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "--all-architectures", str(bundle)], check=True)
     elif rcodesign:
         subprocess.run([rcodesign, "sign", "--timestamp-url", "none", str(bundle)], check=True)
         if not (contents / "_CodeSignature/CodeResources").is_file():

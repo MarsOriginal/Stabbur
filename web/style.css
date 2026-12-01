@@ -121,7 +121,7 @@ h1 { font-size: clamp(2.85rem, 6.05vw, 5.25rem); line-height: 1.03; letter-spaci
 .section-head .file-filter input { height: 34px; padding: 0; border: 0; background: transparent; font-size: .88rem; outline: none; color: var(--ink); }
 .file-filter input::-webkit-search-cancel-button { cursor: pointer; }
 .no-match { padding: 22px 0 6px; text-align: center; }
-.files li { content-visibility: auto; contain-intrinsic-size: auto 67px; }
+.files li:nth-child(n+33) { content-visibility: auto; contain-intrinsic-size: auto 67px; }
 .section-head h2 { font-size: 2rem; line-height: 1.1; letter-spacing: -.045em; }
 .count, .device-count {
   display: inline-grid; place-items: center; min-width: 24px; height: 23px; padding: 0 6px; border: 1px solid var(--line);

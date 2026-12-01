@@ -2,7 +2,7 @@
 
 [English README](../README.md) · [简体中文说明](../README.zh-CN.md)
 
-The engraving-style illustration in the application was generated with ImageGen. The artwork is bundled with Stabbur. [Original PNG](../web/assets/storehouse.png)
+The engraving-style illustration in the application was generated with ImageGen. The app bundles a 68 KB WebP copy (`web/assets/storehouse.webp`). [Original PNG](images/storehouse.png)
 
 ## Original prompt
 

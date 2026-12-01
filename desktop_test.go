@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -35,7 +36,11 @@ func desktopFixture(t *testing.T) (*desktop, *httptest.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &desktop{active: s, dir: dir, config: cfg, token: token, scheme: "http", hosts: map[string]bool{"127.0.0.1": true}, addresses: []string{"127.0.0.1"}, ui: http.FileServer(http.FS(sub)), quit: func() {}}
+	ui, err := newAssets(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &desktop{active: s, dir: dir, config: cfg, token: token, scheme: "http", hosts: map[string]bool{"127.0.0.1": true}, addresses: []string{"127.0.0.1"}, ui: ui, quit: func() {}}
 	ts := httptest.NewUnstartedServer(withIdentity(d))
 	_, port, err := net.SplitHostPort(ts.Listener.Addr().String())
 	if err != nil {
@@ -80,6 +85,48 @@ func TestDownloadManagementAndStop(t *testing.T) {
 	}
 	if status := request("/api/local/quit"); status != 200 {
 		t.Fatalf("idle stop: %d", status)
+	}
+}
+
+func TestStaticAssetsRevalidateAndCompress(t *testing.T) {
+	_, ts := desktopFixture(t)
+	get := func(path string, header ...string) *http.Response {
+		t.Helper()
+		r, _ := http.NewRequest("GET", ts.URL+path, nil)
+		for i := 0; i+1 < len(header); i += 2 {
+			r.Header.Set(header[i], header[i+1])
+		}
+		// Ask for gzip explicitly so the transport does not decode it for us.
+		tr := &http.Transport{DisableCompression: true}
+		res, err := (&http.Client{Transport: tr}).Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res
+	}
+	first := get("/app.js", "Accept-Encoding", "gzip")
+	etag := first.Header.Get("ETag")
+	if first.StatusCode != 200 || etag == "" || first.Header.Get("Content-Encoding") != "gzip" || first.Header.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("app.js: %d %q %q %q", first.StatusCode, etag, first.Header.Get("Content-Encoding"), first.Header.Get("Cache-Control"))
+	}
+	if !strings.HasPrefix(first.Header.Get("Content-Type"), "text/javascript") {
+		t.Fatalf("content type %q", first.Header.Get("Content-Type"))
+	}
+	if again := get("/app.js", "If-None-Match", etag); again.StatusCode != 304 {
+		t.Fatalf("revalidation: %d", again.StatusCode)
+	}
+	if font := get("/assets/geist.woff2", "Accept-Encoding", "gzip"); font.StatusCode != 200 || font.Header.Get("Content-Encoding") != "" {
+		t.Fatalf("fonts are already compressed: %d %q", font.StatusCode, font.Header.Get("Content-Encoding"))
+	}
+	for _, path := range []string{"/index.html", "/assets/", "/web/app.js", "/../main.go", "/missing.js"} {
+		if res := get(path); res.StatusCode != 404 {
+			t.Fatalf("%s: %d", path, res.StatusCode)
+		}
+	}
+	home := get("/")
+	if home.StatusCode != 200 || home.Header.Get("Cross-Origin-Opener-Policy") != "same-origin" || !strings.Contains(home.Header.Get("Content-Security-Policy"), "default-src 'none'") {
+		t.Fatalf("security headers: %v", home.Header)
 	}
 }
 

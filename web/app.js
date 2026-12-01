@@ -34,7 +34,9 @@ const zh = {
   "A transfer is active. Wait for it to finish before stopping sharing.":"有文件正在传输，请完成后再停止共享。","Keep this page open until saving finishes.":"请保持此页面打开，直到显示已存好。",
   "Could not reach the host. Check Stored files before retrying.":"未收到主机确认。请检查已存文件后再重试。","Refresh":"重试连接",
   "This transfer ID was already used for another file.":"此传输记录已用于其他文件，请重新选择文件。",
-  "The previously saved file has changed. Select the file again.":"之前存入的文件已变动，请重新选择文件。","Invalid transfer ID.":"传输标识无效，请重新选择文件。"
+  "The previously saved file has changed. Select the file again.":"之前存入的文件已变动，请重新选择文件。","Invalid transfer ID.":"传输标识无效，请重新选择文件。",
+  "Clear finished":"清除已完成","Filter files":"筛选文件","No files match this filter.":"没有符合筛选条件的文件。",
+  "Drop files anywhere, or paste them from the clipboard.":"可以把文件拖到页面任意位置，或直接粘贴。"
 };
 let language = "en";
 try { if (localStorage.getItem("stabbur-language") === "zh") language = "zh"; } catch {}
@@ -58,16 +60,36 @@ const nowZH=()=>language==="zh";
 function announce(s) {
   text("notice",s); clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>text("notice",""),5200);
 }
+// Intl constructors are slow; a long file list formats hundreds of values per render.
+const formatters=new Map();
+function formatter(kind,options){
+  const key=kind+language+JSON.stringify(options);
+  if(!formatters.has(key))formatters.set(key,new Intl[kind](nowZH()?"zh-CN":"en",options));
+  return formatters.get(key);
+}
 function bytes(n) {
   let i=0; while(n>=1024 && i<4){n/=1024;i++}
-  return new Intl.NumberFormat(nowZH()?"zh-CN":"en",{maximumFractionDigits:i?1:0}).format(n)+" "+["B","KB","MB","GB","TB"][i];
+  return formatter("NumberFormat",{maximumFractionDigits:i?1:0}).format(n)+" "+["B","KB","MB","GB","TB"][i];
 }
-function when(d) {return new Intl.DateTimeFormat(nowZH()?"zh-CN":"en",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(d));}
+function when(d) {return formatter("DateTimeFormat",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(d));}
+const kinds={
+  image:/\.(jpe?g|png|gif|webp|heic|heif|avif|bmp|tiff?|svg|raw|dng|cr2|nef|arw)$/i,
+  video:/\.(mov|mp4|m4v|mkv|avi|webm|wmv|flv|3gp|mts)$/i,
+  audio:/\.(mp3|m4a|aac|wav|flac|ogg|opus|aiff?|wma)$/i,
+  archive:/\.(zip|rar|7z|tar|gz|tgz|bz2|xz|dmg|iso|pkg|apk|ipa|exe|msi)$/i,
+  doc:/\.(pdf|docx?|xlsx?|pptx?|key|pages|numbers|txt|md|rtf|csv|odt|ods|odp|epub)$/i
+};
+const fileKind=name=>Object.keys(kinds).find(k=>kinds[k].test(name))||"file";
+let stateTag="";
 async function api(path, data, extra={}) {
   let res;
   try {
-    res = await fetch("/api/"+path,{method:data===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...extra},body:data===undefined?undefined:JSON.stringify(data)});
+    res = await fetch("/api/"+path,{method:data===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",...extra},body:data===undefined?undefined:JSON.stringify(data)});
   } catch {throw new Error("Keep the host awake and reconnect to its network.");}
+  if(path==="state"){
+    if(res.status===304)return null;
+    if(res.ok)stateTag=res.headers.get("ETag")||"";
+  }
   const body=await res.json().catch(()=>({}));
   if(!res.ok) {
     const error=new Error(body.error || "Keep the host awake and reconnect to its network.");
@@ -77,7 +99,7 @@ async function api(path, data, extra={}) {
   return body;
 }
 function item(name,detail,symbol) {
-  const row=node("li","file-row"); const marker=node("span","file-icon"); marker.append(icon(symbol));
+  const row=node("li","file-row"); const marker=node("span","file-icon"); marker.dataset.kind=symbol; marker.append(icon(symbol));
   const info=node("div","file-info"); info.append(node("strong","",name),node("small","",detail)); row.append(marker,info);
   return {row,info};
 }
@@ -88,6 +110,7 @@ function applyLanguage(){
   document.documentElement.lang=nowZH()?"zh-Hans":"en";
   document.title=nowZH()?"文件谷仓 · MossyWare":"Stabbur · MossyWare";
   document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=tr(el.dataset.i18n)});
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{el.placeholder=tr(el.dataset.i18nPlaceholder);el.setAttribute("aria-label",el.placeholder)});
   $("language").querySelector("span").textContent=nowZH()?"English":"中文";
   const brand=document.querySelector(".wordmark"); brand.textContent=nowZH()?"文件谷仓":"Stabbur";brand.lang=document.documentElement.lang;
   document.querySelector(".identity").setAttribute("aria-label",nowZH()?"MossyWare 文件谷仓":"Stabbur by MossyWare");
@@ -115,8 +138,10 @@ function render(force=false){
   const filesKey=JSON.stringify([state.downloadScope,state.hostOS,files]);
   if(force || $("files").dataset.snapshot!==filesKey){
     $("files").dataset.snapshot=filesKey;
-    $("files").replaceChildren(...files.map(file=>downloadUI.row(file,state)));
+    $("files").replaceChildren(...files.map(file=>{const row=downloadUI.row(file,state);row.dataset.name=file.name.toLocaleLowerCase();return row}));
   }
+  $("fileFilterWrap").hidden=files.length<6 && !$("fileFilter").value;
+  applyFilter();
   const deviceKey=JSON.stringify(devices);
   if(force || $("devices").dataset.snapshot!==deviceKey){
     $("devices").dataset.snapshot=deviceKey;
@@ -133,10 +158,12 @@ async function refresh(){
   if(stopped)return;
   const n=++serial;
   try{
-    const result=await api("state");if(n!==serial || stopped)return;
+    const unchanged=state && stateTag && online;
+    const result=await api("state",undefined,state && stateTag?{"If-None-Match":stateTag}:{});if(n!==serial || stopped)return;
+    if(result===null && unchanged)return; // 304: nothing to parse or render.
     const previous=state;
     if(!online && previous)text("notice","");
-    state=result;online=true;
+    state=result||state;online=true;
     if(previous && (previous.role!==state.role || previous.folder!==state.folder)){
       if(previous.role!=="guest"){
         jobs.splice(0).forEach(j=>j.xhr?.abort());renderJobs();
@@ -152,14 +179,25 @@ async function refresh(){
     text("connection",tr("Offline"));if(state)text("notice",tr(e.message));
   }
 }
+function applyFilter(){
+  const q=$("fileFilter").value.trim().toLocaleLowerCase();let shown=0;
+  for(const row of $("files").children){row.hidden=!!q && !row.dataset.name.includes(q);if(!row.hidden)shown++}
+  $("filesNoMatch").hidden=!q || shown>0;
+}
+// Progress events can fire hundreds of times a second; draw at most once per frame.
+let jobsFrame=0;
+function scheduleJobs(){if(!jobsFrame)jobsFrame=requestAnimationFrame(()=>{jobsFrame=0;renderJobs()})}
 function renderJobs(){
+  if(jobsFrame){cancelAnimationFrame(jobsFrame);jobsFrame=0}
   $("transfersEmpty").hidden=jobs.length>0; document.body.dataset.transferring=String(jobs.some(j=>["queued","sending"].includes(j.status)));
+  $("transfersClear").hidden=!jobs.some(j=>j.status==="done");
   $("transfers").replaceChildren(...jobs.slice().reverse().map(j=>{
     const label=j.status==="failed"?tr(j.error):tr(({queued:"Queued",sending:j.percent===100?"Saving to disk…":"Uploading",done:"Saved",cancelled:"Cancelled"})[j.status]);
-    const suffix=j.status==="sending" && j.percent<100?" · "+j.percent+"%":"";
-    const {row,info}=item(j.savedName||j.name,label+suffix,j.status==="done"?"file":"upload");
+    const suffix=j.status==="sending" && j.percent<100?" · "+bytes(j.loaded||0)+" / "+bytes(j.size)+" · "+j.percent+"%":j.status==="queued"?" · "+bytes(j.size):"";
+    const {row,info}=item(j.savedName||j.name,label+suffix,j.status==="done"?fileKind(j.savedName||j.name):"upload");
+    row.dataset.status=j.status;
     if(j.status==="sending"){const progress=node("progress");progress.max=100;progress.value=j.percent;progress.setAttribute("aria-label",j.name);info.append(progress);}
-    if(j.status==="failed"||j.status==="cancelled")row.append(action("Retry",()=>{j.status="queued";j.percent=0;renderJobs();pump();}));
+    if(j.status==="failed"||j.status==="cancelled")row.append(action("Retry",()=>{j.status="queued";j.percent=0;j.loaded=0;renderJobs();pump();}));
     if(j.status==="sending")row.append(action("Cancel",()=>{j.xhr?.abort();}));
     return row;
   }));
@@ -168,7 +206,7 @@ function sendJob(j) {
   return new Promise(resolve=>{
     const x=new XMLHttpRequest();j.xhr=x;x.open("POST","/api/upload?name="+encodeURIComponent(j.name));
     x.setRequestHeader("X-File-Size",String(j.file.size));x.setRequestHeader("X-Transfer-Id",j.id);x.setRequestHeader("Content-Type","application/octet-stream");
-    x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.floor(100*e.loaded/e.total);if(p!==j.percent){j.percent=p;renderJobs()}}};
+    x.upload.onprogress=e=>{if(e.lengthComputable){j.loaded=e.loaded;const p=Math.floor(100*e.loaded/e.total);if(p!==j.percent){j.percent=p;scheduleJobs()}}};
     x.onload=()=>{
       let res={};try{res=JSON.parse(x.responseText)}catch{}
       if(x.status===201 || x.status===200){j.status="done";j.savedName=res.name;j.file=null;announce(tr("Saved")+" · "+j.savedName);}
@@ -195,19 +233,38 @@ function addFiles(files) {
   if(!online || !state || state.role==="guest"){announce(tr("Keep the host awake and reconnect to its network."));return}
   for(const f of files){
     const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
-    jobs.push({file:f,name:f.name,id,percent:0,status:"queued"});
+    jobs.push({file:f,name:f.name||"pasted-file",size:f.size,id,percent:0,loaded:0,status:"queued"});
   }
   if(files.length)announce(tr("Keep this page open until saving finishes."));
   renderJobs();pump();
 }
+// Files can be dropped anywhere on the workspace, not only on the drop zone.
 let dragDepth=0;
+const canStore=()=>online && !stopped && state && state.role!=="guest" && !$("workspace").hidden && !document.querySelector("dialog[open]");
+const carriesFiles=e=>e.dataTransfer?.types.includes("Files");
+const endDrag=()=>{dragDepth=0;$("dropZone").classList.remove("dragging");document.body.classList.remove("drag-files")};
 $("fileInput").onchange=e=>{addFiles(e.target.files);e.target.value=""};
-$("dropZone").ondragover=e=>e.preventDefault();
-$("dropZone").ondragenter=e=>{e.preventDefault();dragDepth++;$("dropZone").classList.add("dragging")};
-$("dropZone").ondragleave=()=>{if(--dragDepth<=0)$("dropZone").classList.remove("dragging")};
-$("dropZone").ondrop=e=>{e.preventDefault();dragDepth=0;$("dropZone").classList.remove("dragging");addFiles(e.dataTransfer.files)};
-window.addEventListener("dragover",e=>{if(e.dataTransfer?.types.includes("Files"))e.preventDefault()});
-window.addEventListener("drop",e=>{if(e.dataTransfer?.types.includes("Files"))e.preventDefault()});
+window.addEventListener("dragenter",e=>{if(!carriesFiles(e))return;e.preventDefault();if(canStore()&&++dragDepth===1){$("dropZone").classList.add("dragging");document.body.classList.add("drag-files")}});
+window.addEventListener("dragleave",e=>{if(carriesFiles(e)&&dragDepth&&--dragDepth<=0)endDrag()});
+window.addEventListener("dragover",e=>{if(!carriesFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect=canStore()?"copy":"none"});
+window.addEventListener("drop",e=>{if(!carriesFiles(e))return;e.preventDefault();const ok=canStore();endDrag();if(ok)addFiles(e.dataTransfer.files)});
+document.addEventListener("paste",e=>{
+  const files=e.clipboardData?.files;
+  if(!files?.length || !canStore() || e.target.closest?.("input,textarea,[contenteditable]"))return;
+  e.preventDefault();addFiles(files);
+});
+$("transfersClear").onclick=()=>{
+  for(let i=jobs.length-1;i>=0;i--)if(jobs[i].status==="done")jobs.splice(i,1);
+  renderJobs();
+};
+$("fileFilter").addEventListener("input",applyFilter);
+$("fileFilter").addEventListener("keydown",e=>{if(e.key==="Escape" && e.target.value){e.target.value="";applyFilter()}});
+// Close a modal when its dimmed backdrop is clicked.
+for(const dialog of document.querySelectorAll("dialog"))dialog.addEventListener("click",e=>{
+  if(e.target!==dialog)return;
+  const r=dialog.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+});
 $("language").onclick=()=>{language=nowZH()?"en":"zh";try{localStorage.setItem("stabbur-language",language)}catch{}applyLanguage()};
 $("joinForm").onsubmit=async e=>{
   e.preventDefault();const b=e.submitter||$("joinForm").querySelector("button");b.disabled=true;text("joinError","");

@@ -455,7 +455,23 @@ func (s *store) state(w http.ResponseWriter, r *http.Request) {
 		})
 		state["files"] = files
 	}
-	result(w, 200, state)
+	// Paired browsers poll every few seconds. When nothing changed, answer
+	// with 304 so the phone skips the transfer, the JSON parse and the render.
+	body, err := json.Marshal(state)
+	if err != nil {
+		failure(w, 500, "The shared folder could not be read.")
+		return
+	}
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:12]) + `"`
+	w.Header().Set("ETag", etag)
+	if etagMatches(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+	_, _ = w.Write(append(body, '\n'))
 }
 
 func (s *store) issueInvite(w http.ResponseWriter) {
@@ -691,7 +707,7 @@ func (s *store) upload(w http.ResponseWriter, r *http.Request) {
 	if known && time.Since(previous.savedAt) < receiptLifetime {
 		// A lost acknowledgement is common on mobile. Hash a repeat directly
 		// from the socket so retrying a large, saved file needs no extra space.
-		n, err := io.Copy(digest, io.LimitReader(r.Body, size+1))
+		n, err := copyLarge(digest, io.LimitReader(r.Body, size+1))
 		if err != nil || n != size || r.Context().Err() != nil {
 			failure(w, 400, "The transfer was interrupted. Retry this file.")
 			return
@@ -730,7 +746,7 @@ func (s *store) upload(w http.ResponseWriter, r *http.Request) {
 	if key != "" {
 		destination = io.MultiWriter(f, digest)
 	}
-	n, copyErr := io.Copy(destination, io.LimitReader(r.Body, size+1))
+	n, copyErr := copyLarge(destination, io.LimitReader(r.Body, size+1))
 	if copyErr == nil && n == size {
 		copyErr = f.Sync()
 	}
@@ -846,6 +862,9 @@ func (s *store) download(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
+	// Even if a browser ignores the attachment disposition, the file cannot
+	// run script or reach the app in this origin.
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	http.ServeContent(w, r, name, info.ModTime(), f)
 }

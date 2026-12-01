@@ -166,7 +166,7 @@ func (d *desktop) copyToDownloads(ctx context.Context, dest *os.Root, ledger str
 	}
 	// The limit prevents a changing source from turning a finite download into
 	// an unbounded copy. The final stat also catches replacement or truncation.
-	n, err := io.Copy(tmp, cancelReader{ctx, io.LimitReader(input, request.Size)})
+	n, err := copyLarge(tmp, cancelReader{ctx, io.LimitReader(input, request.Size)})
 	if err != nil {
 		return empty, err
 	}

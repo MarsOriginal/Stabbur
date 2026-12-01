@@ -194,7 +194,7 @@ const downloadUI = (() => {
     const record = records.get(key);
     const busy = active.get(key);
     const downloaded = record && record.kind !== "native";
-    const {row, info} = item(file.name, bytes(file.size) + " · " + when(file.modified), "file");
+    const {row, info} = item(file.name, bytes(file.size) + " · " + when(file.modified), fileKind(file.name));
     const actions = node("div", "download-actions");
     row.append(actions);
 

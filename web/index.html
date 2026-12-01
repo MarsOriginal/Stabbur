@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f3ee">
   <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Share a folder with the phones and computers on your local network.">
   <title>Stabbur · MossyWare</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="preload" href="/assets/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script src="/downloads.js" defer></script>
   <script src="/app.js" defer></script>
@@ -29,7 +33,13 @@
     <symbol id="i-x" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13m0-13-13 13"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="1.5"/><path d="M15 8V3H3v13h5"/></symbol>
-    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v5h4M9 12h6m-6 4h6"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v5h4"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v5h4M9 12h6m-6 4h6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17.5 5-4.5 3.5 3 3-2.5 4.5 4"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="1.5"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="5" rx="1"/><path d="M5 9v10.5h14V9M10 13h4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-4-4 4 4 4-4m-12 5v4h16v-4"/></symbol>
     <symbol id="i-quit" viewBox="0 0 24 24"><path d="M11 4H4v16h7m-2-8h12m-4-4 4 4-4 4"/></symbol>
   </svg>
@@ -55,7 +65,7 @@
           <h1 data-i18n="Your storehouse">Your storehouse</h1>
           <p class="lede" data-i18n="A shared folder for the devices on your local network.">A shared folder for the devices on your local network.</p>
         </div>
-        <img class="house-art" src="/assets/storehouse.png" alt="" width="285" height="145">
+        <img class="house-art" src="/assets/storehouse.webp" alt="" width="285" height="145" decoding="async">
       </div>
       <div class="work-grid">
         <div class="file-column">
@@ -63,15 +73,18 @@
             <div class="upload-sign"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></div>
             <div class="drop-copy">
               <h2 data-i18n="Add files">Add files</h2>
-              <p class="wide-only" data-i18n="Drag files here or choose them from your device.">Drag files here or choose them from your device.</p>
+              <p class="wide-only" data-i18n="Drop files anywhere, or paste them from the clipboard.">Drop files anywhere, or paste them from the clipboard.</p>
               <p class="small-only" data-i18n="Choose files or photos from this device.">Choose files or photos from this device.</p>
             </div>
             <input class="visually-hidden" id="fileInput" type="file" multiple>
             <label for="fileInput" class="button primary pick-files"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="Choose files">Choose files</span></label>
           </div>
           <section class="file-section" aria-labelledby="filesTitle">
-            <div class="section-head"><h2 id="filesTitle" data-i18n="Stored files">Stored files</h2><span class="count" id="fileCount">0</span></div>
+            <div class="section-head"><h2 id="filesTitle" data-i18n="Stored files">Stored files</h2><span class="count" id="fileCount">0</span>
+              <label class="file-filter" hidden id="fileFilterWrap"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="fileFilter" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="Filter files"></label>
+            </div>
             <ul id="files" class="rows files" aria-labelledby="filesTitle"></ul>
+            <p id="filesNoMatch" class="muted no-match" hidden data-i18n="No files match this filter.">No files match this filter.</p>
             <div class="empty-files" id="filesEmpty">
               <span class="file-stack" aria-hidden="true"><svg class="icon"><use href="#i-folder"/></svg></span>
               <h3 data-i18n="Your folder is empty">Your folder is empty</h3>
@@ -95,7 +108,7 @@
             </div>
           </section>
           <section class="transfers-card" aria-labelledby="transfersTitle">
-            <div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#i-transfers"/></svg><h2 id="transfersTitle" data-i18n="Transfers">Transfers</h2></div>
+            <div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#i-transfers"/></svg><h2 id="transfersTitle" data-i18n="Transfers">Transfers</h2><button id="transfersClear" type="button" class="text-button clear-jobs" hidden data-i18n="Clear finished">Clear finished</button></div>
             <ul id="transfers" class="rows" aria-labelledby="transfersTitle"></ul>
             <p id="transfersEmpty" class="muted" data-i18n="No transfers on this device yet.">No transfers on this device yet.</p>
           </section>
@@ -105,7 +118,7 @@
 
     <section id="guest" class="guest" hidden>
       <div class="guest-copy">
-        <img class="guest-art" src="/assets/storehouse.png" alt="" width="320" height="185">
+        <img class="guest-art" src="/assets/storehouse.webp" alt="" width="320" height="185" decoding="async">
         <h1 data-i18n="Join a storehouse">Join a storehouse</h1>
         <p class="lede" data-i18n="Pair this device to save and retrieve files on the same local network.">Pair this device to save and retrieve files on the same local network.</p>
       </div>

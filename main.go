@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"crypto/tls"
 	"embed"
 	"encoding/base64"
 	"encoding/json"
@@ -73,11 +74,17 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Local network access only.", http.StatusForbidden)
 		return
 	}
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
+	h := w.Header()
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
+	// Isolate the window from other origins and keep responses out of their pages.
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()")
+	h.Set("X-Permitted-Cross-Domain-Policies", "none")
 	origin := r.Header.Get("Origin")
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" && strings.HasPrefix(r.URL.Path, "/api/") || origin != "" && origin != d.scheme+"://"+r.Host {
 		problem(w, 403, "Open Stabbur directly to continue.")
@@ -113,17 +120,11 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
 		w.WriteHeader(405)
 		return
 	}
-	if r.URL.Path != "/" && !strings.HasPrefix(r.URL.Path, "/assets/") && r.URL.Path != "/app.js" && r.URL.Path != "/downloads.js" && r.URL.Path != "/style.css" && r.URL.Path != "/favicon.ico" {
-		http.NotFound(w, r)
-		return
-	}
-	if strings.HasSuffix(r.URL.Path, "/") && r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
+	// Only files embedded in the binary are served; there is no directory listing.
 	d.ui.ServeHTTP(w, r)
 }
 
@@ -420,7 +421,12 @@ func run() error {
 		return err
 	}
 	sub, _ := fs.Sub(web, "web")
-	d := &desktop{active: s, dir: dir, config: cfg, scheme: scheme, token: token, port: *port, hosts: map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true}, ui: http.FileServer(http.FS(sub))}
+	ui, err := newAssets(sub)
+	if err != nil {
+		s.close()
+		return err
+	}
+	d := &desktop{active: s, dir: dir, config: cfg, scheme: scheme, token: token, port: *port, hosts: map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true}, ui: ui}
 	defer func() { d.active.close() }()
 	d.addresses = networkAddresses()
 	for _, a := range d.addresses {
@@ -429,7 +435,8 @@ func run() error {
 	if *bind == "127.0.0.1" {
 		d.addresses = nil
 	}
-	srv := &http.Server{Handler: withIdentity(d), ReadHeaderTimeout: 8 * time.Second, IdleTimeout: 75 * time.Second, MaxHeaderBytes: 16 << 10}
+	srv := &http.Server{Handler: withIdentity(d), ReadHeaderTimeout: 8 * time.Second, IdleTimeout: 75 * time.Second, MaxHeaderBytes: 16 << 10,
+		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
 	d.quit = func() { _ = srv.Close() }
 	if err = writePrivate(sessionPath, []byte(token)); err != nil {
 		return err

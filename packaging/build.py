@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 MAC_EXECUTABLE = "Stabbur"
 
 
@@ -35,11 +35,12 @@ def notices(go):
         ("Fraunces typeface", ROOT / "web/assets/fraunces-LICENSE.txt"),
         ("Geist typeface", ROOT / "web/assets/geist-LICENSE.txt"),
     ]
-    sections = ["Stabbur · Third-party notices"]
+    project_license = (ROOT / "LICENSE").read_text(encoding="utf-8").strip()
+    sections = ["Stabbur · Software licenses", project_license, "Third-party notices"]
     for name, path in sources:
         sections.append(name + "\n\n" + path.read_text(encoding="utf-8-sig").strip())
     result = ROOT / "web/assets/licenses.txt"
-    result.write_text("\n\n\n".join(sections) + "\n", encoding="utf-8")
+    result.write_bytes(("\n\n\n".join(sections) + "\n").encode("utf-8"))
     return result
 
 
@@ -112,10 +113,10 @@ def mac_app(work, slices, license_file, rcodesign):
             encoding="utf-16",
         )
     shutil.copyfile(ROOT / "packaging/Stabbur.icns", resources / "Stabbur.icns")
-    shutil.copyfile(license_file, resources / "Third-Party-Licenses.txt")
+    shutil.copyfile(license_file, resources / "Licenses.txt")
     if sys.platform == "darwin":
         subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)
-        subprocess.run(["codesign", "--verify", "--strict", str(bundle)], check=True)
+        subprocess.run(["codesign", "--verify", "--strict", "--all-architectures", str(bundle)], check=True)
     elif rcodesign:
         subprocess.run([rcodesign, "sign", "--timestamp-url", "none", str(bundle)], check=True)
         if not (contents / "_CodeSignature/CodeResources").is_file():

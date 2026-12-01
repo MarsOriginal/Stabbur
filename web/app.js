@@ -36,6 +36,11 @@ const zh = {
   "This transfer ID was already used for another file.":"此传输记录已用于其他文件，请重新选择文件。",
   "The previously saved file has changed. Select the file again.":"之前存入的文件已变动，请重新选择文件。","Invalid transfer ID.":"传输标识无效，请重新选择文件。",
   "Clear finished":"清除已完成","Filter files":"筛选文件","No files match this filter.":"没有符合筛选条件的文件。",
+  "This folder is already shared by another Stabbur host.":"另一台文件谷仓主机正在共享此文件夹。",
+  "Keep the TLS private key outside the shared folder.":"请把 TLS 私钥放在共享文件夹以外。",
+  "Too many uploads are in progress. Try again in a moment.":"当前上传较多，请稍后重试。",
+  "There is not enough free space in the shared folder.":"共享文件夹的可用磁盘空间不足。",
+  "Available space in the shared folder could not be checked.":"无法读取共享文件夹的可用磁盘空间。",
   "Drop files anywhere, or paste them from the clipboard.":"可以把文件拖到页面任意位置，或直接粘贴。"
 };
 let language = "en";
@@ -81,10 +86,15 @@ const kinds={
 };
 const fileKind=name=>Object.keys(kinds).find(k=>kinds[k].test(name))||"file";
 let stateTag="";
+// sessionStorage is scoped to this tab and origin, including the port.
+let hostToken = "";
+try { hostToken = sessionStorage.getItem("stabbur-host") || ""; } catch {}
 async function api(path, data, extra={}) {
   let res;
+  const headers = {"Content-Type":"application/json", ...extra};
+  if (hostToken) headers.Authorization = "Bearer " + hostToken;
   try {
-    res = await fetch("/api/"+path,{method:data===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",...extra},body:data===undefined?undefined:JSON.stringify(data)});
+    res = await fetch("/api/"+path,{method:data===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers,body:data===undefined?undefined:JSON.stringify(data)});
   } catch {throw new Error("Keep the host awake and reconnect to its network.");}
   if(path==="state"){
     if(res.status===304)return null;
@@ -205,6 +215,7 @@ function renderJobs(){
 function sendJob(j) {
   return new Promise(resolve=>{
     const x=new XMLHttpRequest();j.xhr=x;x.open("POST","/api/upload?name="+encodeURIComponent(j.name));
+    if (hostToken) x.setRequestHeader("Authorization", "Bearer " + hostToken);
     x.setRequestHeader("X-File-Size",String(j.file.size));x.setRequestHeader("X-Transfer-Id",j.id);x.setRequestHeader("Content-Type","application/octet-stream");
     x.upload.onprogress=e=>{if(e.lengthComputable){j.loaded=e.loaded;const p=Math.floor(100*e.loaded/e.total);if(p!==j.percent){j.percent=p;scheduleJobs()}}};
     x.onload=()=>{
@@ -328,7 +339,16 @@ async function start(){
   $("joinName").value=/Android/.test(ua)?"Android":/iPhone/.test(ua)?"iPhone":/iPad/.test(ua)?"iPad":/Windows/.test(ua)?"Windows":/Mac/.test(ua)?"Mac":"";
   $("joinCode").inputMode="numeric";$("joinCode").maxLength=12;
   if(args.has("join"))$("joinCode").value=args.get("join");
-  if(args.has("host")){try{await api("local/signin",{},{"Authorization":"Bearer "+args.get("host")})}catch(e){announce(tr(e.message))}}
+  if (args.has("host")) {
+    hostToken = args.get("host");
+    try {
+      await api("local/signin", {});
+    } catch (e) {
+      hostToken = "";
+      announce(tr(e.message));
+    }
+    try { sessionStorage.setItem("stabbur-host", hostToken); } catch {}
+  }
   await refresh();setInterval(()=>{if(!document.hidden)refresh()},4000);
   setInterval(tickInvite,1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
   window.addEventListener("online",refresh);window.addEventListener("offline",()=>{online=false;render()});

@@ -21,7 +21,7 @@ async function checkDownloads({host, ios, pixel, chrome, pair}) {
   const iosRow = storedRow(ios, name);
   const pixelRow = storedRow(pixel, name);
   for (const row of [hostRow, iosRow, pixelRow]) await row.waitFor();
-  const download = row => row.locator("a.download-link");
+  const download = row => row.locator(".download-link");
   const mark = row => row.locator(".download-status");
   const inactive = row => row.locator(".download-status:visible").count().then(count => assert.equal(count, 0));
 
@@ -116,7 +116,8 @@ async function checkDownloads({host, ios, pixel, chrome, pair}) {
     assert.deepEqual(await fs.readFile(await nativeDownload.path()), expected);
     const confirm = row.locator(".confirm-download");
     await confirm.waitFor();
-    assert.equal(await confirm.innerText(), confirmText);
+    await confirm.scrollIntoViewIfNeeded();
+    assert.equal(await confirm.textContent(), confirmText);
     assert.equal(await locators.count(), 0);
     await inactive(row);
     await confirm.click();
@@ -199,8 +200,9 @@ async function run(){
     const select=(p,bytes)=>p.locator("#fileInput").setInputFiles({name:"test-录像.mov",mimeType:"video/quicktime",buffer:bytes});
     await Promise.all([select(ios,first),select(pixel,second)]);
     await host.waitForFunction(()=>document.querySelectorAll("#files li").length===2);
-    const hashes=await Promise.all((await host.locator("#files a").evaluateAll(list=>list.map(a=>a.href))).map(async url=>{
-      const res=await desktop.request.get(url);assert.equal(res.status(),200);return digest(await res.body());
+    await pixel.waitForFunction(()=>document.querySelectorAll("#files .download-link").length===2);
+    const hashes=await Promise.all((await pixel.locator("#files a.download-link").evaluateAll(list=>list.map(a=>a.href))).map(async url=>{
+      const res=await android.request.get(url);assert.equal(res.status(),200);return digest(await res.body());
     }));
     assert.deepEqual(hashes.sort(),[digest(first),digest(second)].sort());
     console.log("PASS English default, Chinese persistence, WebKit iPhone and Chromium Android pairing, simultaneous same-name originals and downloaded digests.");
@@ -213,7 +215,7 @@ async function run(){
     assert(committed);await pixel.unroute("**/api/upload?*",dropAck);
     await pixel.getByRole("button",{name:"Retry",exact:true}).click();
     await pixel.waitForFunction(()=>[...document.querySelectorAll("#transfers small")].filter(el=>el.textContent==="Saved").length===2);
-    const names=await desktop.request.get(new URL("/api/state",host.url()).href).then(r=>r.json()).then(s=>s.files.map(f=>f.name));
+    const names=await android.request.get(new URL("/api/state",pixel.url()).href).then(r=>r.json()).then(s=>s.files.map(f=>f.name));
     assert.equal(names.length,3);assert(names.includes("retry.txt"));
     console.log("PASS Lost acknowledgement followed by tapping Retry produces a single saved file.");
     await checkDownloads({host, ios, pixel, chrome, pair});
@@ -221,6 +223,9 @@ async function run(){
     await host.locator("#devices li").filter({hasText:"Test Android"}).getByRole("button").click();
     await pixel.waitForFunction(()=>!document.querySelector("#guest").hidden);
     assert.equal((await android.request.get(new URL("/api/download?name=retry.txt",pixel.url()).href)).status(),401);
+    assert.equal((await desktop.cookies()).some(c=>c.name==="stabbur_host"),false);
+    await host.locator("#fileInput").setInputFiles({name:"host-note.txt",mimeType:"text/plain",buffer:Buffer.from("host transfer")});
+    await storedRow(host,"host-note.txt").waitFor();
     assert.deepEqual(errors,[]);
     console.log("PASS Revocation returns the removed device to pairing and removes download access; no browser script errors.");
   } finally {if(safari)await safari.close();await chrome.close();}

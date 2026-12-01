@@ -16,16 +16,14 @@ English · [简体中文](README.zh-CN.md)
 
 ## Install the host
 
-Sign in to GitHub with access to this private repository to download the [v1.0.2 preview](https://github.com/MarsOriginal/Stabbur/releases/tag/v1.0.2).
+Choose the newest preview from [GitHub Releases](https://github.com/MarsOriginal/Stabbur/releases). The older v1.0.2 packages predate the security fixes. To try a reviewed source revision directly, see [Run from source](#run-from-source).
 
 | Computer that stores the files | Download and start |
 | --- | --- |
-| Windows 10 or later, x64 | Open [Stabbur-1.0.2-Windows-x64.exe](https://github.com/MarsOriginal/Stabbur/releases/download/v1.0.2/Stabbur-1.0.2-Windows-x64.exe). If Windows asks about network access, allow the private network you intend to use. |
-| macOS 13 or later, Intel or Apple silicon | Extract [Stabbur-1.0.2-macOS-Universal.zip](https://github.com/MarsOriginal/Stabbur/releases/download/v1.0.2/Stabbur-1.0.2-macOS-Universal.zip), move **Stabbur.app** to **Applications**, and open it. Allow local-network and folder access if prompted. |
+| Windows 10 or later, x64 | Open the Windows x64 EXE. If Windows asks about network access, allow the private network you intend to use. |
+| macOS 13 or later, Intel or Apple silicon | Extract the macOS Universal ZIP, move **Stabbur.app** to **Applications**, and open it. Allow local-network and folder access if prompted. |
 
 These preview packages have no verified publisher identity, so macOS may show a Gatekeeper notice. Before updating a running host, choose **Paired devices → Stop sharing**.
-
-> The screenshots show the current `main` branch. The file filter, drop-anywhere and paste uploads, byte-level progress, **Clear finished**, and file-type icons are included in the next release after v1.0.2.
 
 ## Share your first file
 
@@ -52,7 +50,7 @@ Each browser keeps its own checkmarks for the current pairing, folder and file v
 
 ## Manage access
 
-Choose **Paired devices** on the host to see each device and when it was paired. **Remove access** revokes that browser immediately. Each shared folder keeps its own list of paired devices. To organise or delete stored files, use the host's normal file manager.
+Choose **Paired devices** on the host to see each device and when it was paired. **Remove access** blocks the next file request and prevents an unfinished upload from being published. A download already streaming can finish. Pairings belong to the shared folder path. Remove its devices before reusing that path for different files. To organise or delete files, use the host's file manager.
 
 ![English Paired devices dialog showing the individual Remove access buttons and the host’s Stop sharing control.](docs/images/devices-en.png)
 
@@ -60,14 +58,14 @@ Closing the browser leaves the host running. **Stop sharing** shuts it down. Rel
 
 ## Security model
 
-Stabbur is built for a trusted home or office LAN.
+Stabbur is built for a trusted home or office LAN. Trust the host and the other web services on its hostname. Browsers send paired-device cookies to matching paths across ports. [Security policy and private reporting](SECURITY.md)
 
 - **Local only.** The service accepts connections only from loopback, private and link-local addresses. It also checks the `Host` header against its own addresses and port, which blocks DNS-rebinding attacks. Do not expose it through port forwarding or a reverse proxy.
 - **Pairing.** Each pairing code is single-use, expires after five minutes, and locks after 12 wrong attempts. A paired device gets a random 256-bit `HttpOnly`, `SameSite=Strict` cookie. The host stores only its SHA-256 digest.
 - **Host controls.** Folder changes, downloads to the host and **Stop sharing** require a session from the same computer that holds the launch secret.
 - **Browser hardening.** Every response sends a strict Content Security Policy (`default-src 'none'`, no inline script), `frame-ancestors 'none'`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, a restrictive `Permissions-Policy`, `nosniff` and `no-referrer`. Cross-site writes are refused. Downloads are served as sandboxed attachments.
 - **File-system safety.** All file access goes through an `os.Root` scoped to the shared folder. Uploads are written to a private temporary file and published with an exclusive hard link, so a partial file never appears and nothing is overwritten. Unsafe names, hidden files, symbolic links and Windows reserved names are rejected.
-- **Encryption.** Plain HTTP is unencrypted on the network. For HTTPS, start the host with `-cert certificate.pem -key key.pem` (TLS 1.2 or later). Use a certificate the devices trust that covers `127.0.0.1` and the LAN IP used in invitations.
+- **Encryption.** Default HTTP sends files and device session credentials in clear text. For HTTPS, start the host with `-cert certificate.pem -key key.pem` (TLS 1.2 or later). Use a certificate the devices trust that covers `127.0.0.1` and the LAN IP used in invitations. Keep the key outside the shared folder.
 
 ## Performance
 
@@ -80,6 +78,7 @@ Stabbur is built for a trusted home or office LAN.
 
 - **Network.** The default port is TCP `45841`. Use private IPv4 Wi-Fi or Ethernet where devices can reach one another. If the pairing dialog offers a VPN or virtual adapter, select the right address. After the host's IP changes, restart the app and create a new invitation. Guest networks with client isolation can block connections.
 - **Disk.** The shared folder and the host's Downloads folder need a writable filesystem with hard-link support, such as NTFS or APFS. The folder picker rejects a drive root, your home directory and folders that overlap Stabbur's private configuration.
+- **Upload capacity.** One host accepts four simultaneous uploads. Before writing, it reserves space for the unfinished bytes of accepted uploads and leaves 64 MiB free. If the drive fills, the transfer fails and existing files are preserved.
 - **Interrupted uploads.** **Retry** sends the file again from the beginning. If the save succeeded but the confirmation was lost, retrying from the same page reuses the original result after checking the bytes. The host keeps up to 4,096 such receipts for 24 hours, until it restarts.
 
 ## Run from source
@@ -101,4 +100,4 @@ Useful flags are `-folder <path>`, `-port <n>`, `-bind 127.0.0.1` (this computer
 
 ---
 
-Stabbur is made by MossyWare. [Studio](https://mossyware.com/) · [Illustration and original prompt](docs/illustration.md) · [Third-party notices](web/assets/licenses.txt)
+Stabbur is made by MossyWare. The project's own code is available under the [MIT License](LICENSE). Bundled third-party components keep their [original licenses](web/assets/licenses.txt). [Verify a release](docs/release.md#build-the-distribution-copy) · [Studio](https://mossyware.com/) · [Illustration and original prompt](docs/illustration.md)

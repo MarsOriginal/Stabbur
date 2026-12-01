@@ -66,8 +66,11 @@ type store struct {
 	directory  string
 	root       *os.Root
 	adminToken string
+	tlsKey     *sharedKeyGuard
 	statePath  string
 	partsIndex string
+	ownerLock  *os.File
+	uploads    uploadBudget
 	mu         sync.Mutex
 	devices    map[string]savedDevice // Indexed by a SHA-256 digest of the cookie.
 	receipts   map[string]uploadReceipt
@@ -108,6 +111,22 @@ func newStore(dir string, adminToken string) (*store, error) {
 		devices:    make(map[string]savedDevice),
 		receipts:   make(map[string]uploadReceipt),
 	}
+	// Serialize all readers/writers of one persistent permission table across
+	// host processes. The OS releases the handle after a crash or a normal exit.
+	lock, err := os.OpenFile(s.statePath+".lock", os.O_RDWR|os.O_CREATE, 0600)
+	if err != nil {
+		return nil, err
+	}
+	ready := false
+	defer func() {
+		if !ready {
+			_ = lock.Close()
+		}
+	}()
+	if err := lockStoreFile(lock); err != nil {
+		return nil, err
+	}
+	s.ownerLock = lock
 	data, err := os.ReadFile(s.statePath)
 	if err == nil {
 		if err := json.Unmarshal(data, &s.devices); err != nil || s.devices == nil {
@@ -126,10 +145,15 @@ func newStore(dir string, adminToken string) (*store, error) {
 		return nil, err
 	}
 	s.recoverParts()
+	s.uploads.available = func() (uint64, error) { return availableUploadBytes(s.root) }
+	ready = true
 	return s, nil
 }
 
-func (s *store) close() { _ = s.root.Close() }
+func (s *store) close() {
+	_ = s.root.Close()
+	_ = s.ownerLock.Close()
+}
 
 // Each active upload has an owner record outside the shared folder. Recovery
 // never uses file name patterns in the user's folder as permission to delete.
@@ -443,7 +467,7 @@ func (s *store) state(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			info, err := e.Info()
-			if err == nil && visibleRegularFile(info) {
+			if err == nil && s.shareable(info) {
 				files = append(files, storedFile{info.Name(), info.Size(), info.ModTime().UTC()})
 			}
 		}
@@ -578,6 +602,10 @@ func (s *store) logout(w http.ResponseWriter, r *http.Request) {
 
 func unsafeChar(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }
 
+func (s *store) shareable(info fs.FileInfo) bool {
+	return visibleRegularFile(info) && (s.tlsKey == nil || !os.SameFile(info, s.tlsKey.info))
+}
+
 func visibleRegularFile(info fs.FileInfo) bool {
 	if !info.Mode().IsRegular() {
 		return false
@@ -660,7 +688,7 @@ func (s *store) replayUpload(w http.ResponseWriter, receipt uploadReceipt, name 
 		return
 	}
 	onDisk, err := s.root.Lstat(receipt.file.Name)
-	if err != nil || !visibleRegularFile(onDisk) || onDisk.Size() != size || !onDisk.ModTime().Equal(receipt.file.Modified) {
+	if err != nil || !s.shareable(onDisk) || onDisk.Size() != size || !onDisk.ModTime().Equal(receipt.file.Modified) {
 		failure(w, 409, "The previously saved file has changed. Select the file again.")
 		return
 	}
@@ -703,11 +731,31 @@ func (s *store) upload(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	previous, known := s.receipts[key]
 	s.mu.Unlock()
+	replay := known && time.Since(previous.savedAt) < receiptLifetime
+	reservation, admissionErr := s.uploads.begin(uint64(size), replay)
+	if admissionErr != nil {
+		if errors.Is(admissionErr, errUploadBusy) {
+			failure(w, 429, admissionErr.Error())
+		} else {
+			failure(w, 507, admissionErr.Error())
+		}
+		return
+	}
+	defer reservation.release()
+	body, err := uploadBodyWithDeadline(w, r.Body)
+	if err != nil {
+		failure(w, 503, "The transfer was interrupted. Retry this file.")
+		return
+	}
 	digest := sha256.New()
-	if known && time.Since(previous.savedAt) < receiptLifetime {
+	if replay {
 		// A lost acknowledgement is common on mobile. Hash a repeat directly
 		// from the socket so retrying a large, saved file needs no extra space.
-		n, err := copyLarge(digest, io.LimitReader(r.Body, size+1))
+		n, err := copyLarge(digest, io.LimitReader(body, size+1))
+		if isUploadTimeout(err) {
+			failure(w, 408, "The transfer was interrupted. Retry this file.")
+			return
+		}
 		if err != nil || n != size || r.Context().Err() != nil {
 			failure(w, 400, "The transfer was interrupted. Retry this file.")
 			return
@@ -730,34 +778,45 @@ func (s *store) upload(w http.ResponseWriter, r *http.Request) {
 		failure(w, 507, "The shared folder could not accept the file.")
 		return
 	}
-	record, err := s.recordPartial(nonce, f)
+	created, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
-		_ = s.root.Remove(tempName)
-		failure(w, 507, "The shared folder could not accept the file.")
+		failure(w, 507, "The file could not be saved.")
 		return
 	}
+	var record string
 	defer func() {
-		if s.root.Remove(tempName) == nil {
+		_ = f.Close()
+		if sameStagedFile(s.root, tempName, created) && s.root.Remove(tempName) == nil && record != "" {
 			_ = os.Remove(record)
 		}
 	}()
-	var destination io.Writer = f
-	if key != "" {
-		destination = io.MultiWriter(f, digest)
+	record, err = s.recordPartial(nonce, f)
+	if err != nil {
+		failure(w, 507, "The shared folder could not accept the file.")
+		return
 	}
-	n, copyErr := copyLarge(destination, io.LimitReader(r.Body, size+1))
-	if copyErr == nil && n == size {
-		copyErr = f.Sync()
+	var verify io.Writer
+	if key != "" {
+		verify = digest
+	}
+	n, copyErr := copyUploadBody(f, body, size, reservation, verify)
+	var syncErr error
+	if copyErr == nil {
+		syncErr = f.Sync()
 	}
 	stat, statErr := f.Stat()
 	closeErr := f.Close()
-	if n != size || r.Context().Err() != nil {
-		failure(w, 400, "The transfer was interrupted. Retry this file.")
+	if errors.Is(copyErr, errUploadWrite) || syncErr != nil || statErr != nil || closeErr != nil {
+		failure(w, 507, "The file could not be saved.")
 		return
 	}
-	if copyErr != nil || closeErr != nil || statErr != nil {
-		failure(w, 507, "The file could not be saved.")
+	if isUploadTimeout(copyErr) {
+		failure(w, 408, "The transfer was interrupted. Retry this file.")
+		return
+	}
+	if copyErr != nil || r.Context().Err() != nil {
+		failure(w, 400, "The transfer was interrupted. Retry this file.")
 		return
 	}
 	s.mu.Lock()
@@ -779,6 +838,10 @@ func (s *store) upload(w http.ResponseWriter, r *http.Request) {
 		}
 		// A single exclusive filesystem operation also protects against other programs
 		// writing the same name. Only fully synced files become visible in the folder.
+		if !sameStagedFile(s.root, tempName, created) {
+			failure(w, 507, "The file could not be saved.")
+			return
+		}
 		if err := s.root.Link(tempName, final); err != nil {
 			if errors.Is(err, fs.ErrExist) {
 				continue
@@ -811,7 +874,7 @@ func (s *store) openStoredFile(name string) (*os.File, fs.FileInfo, error) {
 		return nil, nil, fs.ErrInvalid
 	}
 	entry, err := s.root.Lstat(name)
-	if err != nil || !visibleRegularFile(entry) {
+	if err != nil || !s.shareable(entry) {
 		return nil, nil, fs.ErrNotExist
 	}
 	f, err := s.root.Open(name)
@@ -819,7 +882,7 @@ func (s *store) openStoredFile(name string) (*os.File, fs.FileInfo, error) {
 		return nil, nil, err
 	}
 	info, err := f.Stat()
-	if err != nil || !visibleRegularFile(info) || !os.SameFile(entry, info) {
+	if err != nil || !s.shareable(info) || !os.SameFile(entry, info) {
 		f.Close()
 		return nil, nil, fs.ErrNotExist
 	}

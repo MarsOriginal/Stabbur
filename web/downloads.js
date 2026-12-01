@@ -205,16 +205,20 @@ const downloadUI = (() => {
       }
     }
     const href = "/api/download?" + new URLSearchParams(version).toString();
-    const download = node("a", "row-action download-link");
-    download.href = href;
-    download.download = file.name;
+    const download = node(host ? "button" : "a", "row-action download-link");
+    if (host) {
+      download.type = "button";
+    } else {
+      download.href = href;
+      download.download = file.name;
+    }
     const pickerUnavailable = messages.get(key) === "The save picker is unavailable. Use browser download instead.";
     const label = busy === "download" ? "Downloading…" : pickerUnavailable ? "Use browser download" :
       downloaded || record?.kind === "native" ? "Download again" : "Download";
     download.setAttribute("aria-label", t(label) + " " + file.name);
     download.append(icon("download"), node("span", "", t(label)));
     download.addEventListener("click", event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      if (!host && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
       if (active.has(key) || event.detail > 1) { event.preventDefault(); return; }
       if (host || (canPick() && !pickerUnavailable)) {
         event.preventDefault();

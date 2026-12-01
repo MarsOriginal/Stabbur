@@ -78,6 +78,7 @@ func TestNativeCopySelectsActualSavedVersionAfterRestart(t *testing.T) {
 	if err != nil || string(got) != "fixture document" {
 		t.Fatalf("wrong saved copy: %v", err)
 	}
+	d.active.close()
 	again, err := newStore(d.dir, "fresh-local-secret")
 	if err != nil {
 		t.Fatal(err)

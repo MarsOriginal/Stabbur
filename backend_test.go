@@ -195,8 +195,10 @@ func TestDownloadScopeAndVersion(t *testing.T) {
 	if hostState.DownloadScope == "" || phoneState.DownloadScope == "" || hostState.DownloadScope == phoneState.DownloadScope || hostState.HostOS != runtime.GOOS || phoneState.HostOS != "" {
 		t.Fatal("unexpected download scope or host OS")
 	}
+	s.close()
 	host2 := openTestStore(t, folder)
 	defer host2.close()
+	host.store, phone.store = host2, host2
 	if (testCaller{store: host2, admin: true}).state(t).DownloadScope != hostState.DownloadScope {
 		t.Fatal("scope changed on restart")
 	}

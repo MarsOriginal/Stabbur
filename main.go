@@ -46,6 +46,7 @@ type desktop struct {
 	downloadDirectory          func() (string, error)
 	revealFile                 func(string) error
 	downloadRecovery           sync.Once
+	tlsKey                     *sharedKeyGuard
 }
 
 func equal(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
@@ -95,11 +96,8 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Header.Del("Authorization")
 	}
 	owner := isLocal && equal(r.Header.Get("Authorization"), "Bearer "+d.token)
-	if isLocal {
-		if c, err := r.Cookie("stabbur_host"); err == nil && equal(c.Value, d.token) {
-			owner = true
-			r.Header.Set("Authorization", "Bearer "+d.token)
-		}
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		w = progressingResponse{w}
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/local/") {
 		if !owner {
@@ -137,7 +135,8 @@ func (d *desktop) manage(w http.ResponseWriter, r *http.Request) {
 	case "/api/local/download", "/api/local/reveal":
 		d.nativeDownload(w, r)
 	case "/api/local/signin":
-		http.SetCookie(w, &http.Cookie{Name: "stabbur_host", Value: d.token, Path: "/api/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: d.scheme == "https"})
+		// Older previews stored the launch secret in a cookie shared across ports.
+		http.SetCookie(w, &http.Cookie{Name: "stabbur_host", Path: "/api/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: d.scheme == "https"})
 		reply(w, 200, map[string]bool{"ok": true})
 	case "/api/local/qr":
 		var req struct {
@@ -194,11 +193,20 @@ func (d *desktop) manage(w http.ResponseWriter, r *http.Request) {
 			problem(w, 400, err.Error())
 			return
 		}
-		next, err := newStore(dir, d.token)
-		if err != nil {
-			problem(w, 400, "Choose a writable folder.")
+		if err := d.tlsKey.checkFolder(dir); err != nil {
+			problem(w, 400, err.Error())
 			return
 		}
+		next, err := newStore(dir, d.token)
+		if err != nil {
+			if errors.Is(err, errStoreInUse) {
+				problem(w, 409, "This folder is already shared by another Stabbur host.")
+			} else {
+				problem(w, 400, "Choose a writable folder.")
+			}
+			return
+		}
+		next.tlsKey = d.tlsKey
 		if err := writePrivate(filepath.Join(d.config, "folder"), []byte(dir)); err != nil {
 			next.close()
 			problem(w, 500, "Could not save the folder setting.")
@@ -411,6 +419,19 @@ func run() error {
 			return err
 		}
 	}
+	var keyGuard *sharedKeyGuard
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
+	if *cert != "" {
+		certificate, guard, err := loadHostCertificate(*cert, *key)
+		if err != nil {
+			return err
+		}
+		if err := guard.checkFolder(dir); err != nil {
+			return err
+		}
+		tlsConfig.Certificates = []tls.Certificate{certificate}
+		keyGuard = guard
+	}
 	secret := make([]byte, 32)
 	if _, err = rand.Read(secret); err != nil {
 		return err
@@ -420,13 +441,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	s.tlsKey = keyGuard
 	sub, _ := fs.Sub(web, "web")
 	ui, err := newAssets(sub)
 	if err != nil {
 		s.close()
 		return err
 	}
-	d := &desktop{active: s, dir: dir, config: cfg, scheme: scheme, token: token, port: *port, hosts: map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true}, ui: ui}
+	d := &desktop{active: s, dir: dir, config: cfg, scheme: scheme, token: token, port: *port, hosts: map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true}, ui: ui, tlsKey: keyGuard}
 	defer func() { d.active.close() }()
 	d.addresses = networkAddresses()
 	for _, a := range d.addresses {
@@ -435,8 +457,8 @@ func run() error {
 	if *bind == "127.0.0.1" {
 		d.addresses = nil
 	}
-	srv := &http.Server{Handler: withIdentity(d), ReadHeaderTimeout: 8 * time.Second, IdleTimeout: 75 * time.Second, MaxHeaderBytes: 16 << 10,
-		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
+	srv := &http.Server{Handler: withIdentity(d), ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 75 * time.Second, MaxHeaderBytes: 16 << 10,
+		TLSConfig: tlsConfig}
 	d.quit = func() { _ = srv.Close() }
 	if err = writePrivate(sessionPath, []byte(token)); err != nil {
 		return err
@@ -448,7 +470,7 @@ func run() error {
 	}
 	fmt.Println("Stabbur is running at", base)
 	if *cert != "" {
-		err = srv.ServeTLS(listener, *cert, *key)
+		err = srv.ServeTLS(listener, "", "")
 	} else {
 		err = srv.Serve(listener)
 	}
